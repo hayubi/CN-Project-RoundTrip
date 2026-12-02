@@ -6,7 +6,7 @@ Manahil Abbas (24K-1026) and Hafsa Ayubi (24K-0846)
 
 We built an HTTP/1.1 web server and a caching proxy using only Python sockets, and ran them on a small routed network made with Linux namespaces (two routers, four subnets). We then loaded a web page with 20 images in seven different ways at 20, 100 and 200 ms RTT, three runs each, and compared the results with the textbook RTT model (Kurose and Ross, sections 2.2 and 3.5).
 
-The full report is in `docs/CN_Project_Report.docx`.
+The full report is in `docs/CN_Project_Report.pdf`.
 
 ## What is in this repository
 
