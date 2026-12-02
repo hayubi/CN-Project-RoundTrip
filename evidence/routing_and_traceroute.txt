@@ -1,0 +1,64 @@
+# Generated 2026-11-08 21:40:19
+
+===== routing table: r1 =====
+10.0.1.0/24 dev eth0 proto kernel scope link src 10.0.1.1 
+10.0.2.0/24 dev eth1 proto kernel scope link src 10.0.2.1 
+10.0.3.0/24 via 10.0.12.2 dev eth2 
+10.0.12.0/30 dev eth2 proto kernel scope link src 10.0.12.1 
+
+===== routing table: r2 =====
+10.0.1.0/24 via 10.0.12.1 dev eth0 
+10.0.2.0/24 via 10.0.12.1 dev eth0 
+10.0.3.0/24 dev eth1 proto kernel scope link src 10.0.3.1 
+10.0.12.0/30 dev eth0 proto kernel scope link src 10.0.12.2 
+
+===== routing table: client =====
+default via 10.0.1.1 dev eth0 
+10.0.1.0/24 dev eth0 proto kernel scope link src 10.0.1.10 
+
+===== routing table: proxy =====
+default via 10.0.2.1 dev eth0 
+10.0.2.0/24 dev eth0 proto kernel scope link src 10.0.2.10 
+
+===== routing table: server =====
+default via 10.0.3.1 dev eth0 
+10.0.3.0/24 dev eth0 proto kernel scope link src 10.0.3.10 
+
+===== interfaces =====
+client  eth0@if3         UP             10.0.1.10/24 fe80::2852:e6ff:fefc:edd6/64 
+proxy  eth0@if5         UP             10.0.2.10/24 fe80::2098:f1ff:fe0b:ee9c/64 
+server  eth0@if9         UP             10.0.3.10/24 fe80::c09c:6dff:fe6d:ebd/64 
+r1  eth0@if4         UP             10.0.1.1/24 fe80::dc70:beff:fe1a:3f7d/64 
+r1  eth1@if6         UP             10.0.2.1/24 fe80::4454:7eff:fe17:a176/64 
+r1  eth2@if7         UP             10.0.12.1/30 fe80::1c44:47ff:feca:c76a/64 
+r2  eth0@if8         UP             10.0.12.2/30 fe80::102f:18ff:fea6:895c/64 
+r2  eth1@if10        UP             10.0.3.1/24 fe80::d477:b1ff:fe12:b3b0/64 
+
+===== netem on the R1-R2 link =====
+qdisc netem 8002: root refcnt 3 limit 1000 delay 50ms
+qdisc netem 8003: root refcnt 3 limit 1000 delay 50ms
+
+===== traceroute client -> server (10.0.3.10) =====
+traceroute to 10.0.3.10 (10.0.3.10), 30 hops max, 60 byte packets
+ 1  10.0.1.1  0.110 ms  0.044 ms  0.047 ms
+ 2  10.0.12.2  101.562 ms  103.608 ms  103.474 ms
+ 3  10.0.3.10  103.410 ms  103.625 ms  103.560 ms
+
+===== traceroute client -> proxy (10.0.2.10) =====
+traceroute to 10.0.2.10 (10.0.2.10), 30 hops max, 60 byte packets
+ 1  10.0.1.1  0.064 ms  0.035 ms  0.217 ms
+ 2  10.0.2.10  0.121 ms  0.068 ms  0.068 ms
+
+===== traceroute proxy -> server =====
+traceroute to 10.0.3.10 (10.0.3.10), 30 hops max, 60 byte packets
+ 1  10.0.2.1  0.075 ms  0.046 ms  0.039 ms
+ 2  10.0.12.2  101.074 ms  101.010 ms  100.947 ms
+ 3  10.0.3.10  102.676 ms  101.097 ms  100.961 ms
+
+===== ping client -> server =====
+5 packets transmitted, 5 received, 0% packet loss, time 803ms
+rtt min/avg/max/mdev = 100.729/101.186/101.826/0.387 ms
+
+===== ping client -> proxy =====
+5 packets transmitted, 5 received, 0% packet loss, time 825ms
+rtt min/avg/max/mdev = 0.094/0.118/0.180/0.032 ms
