@@ -127,6 +127,93 @@ python3 analysis/compare_nginx.py
 sudo ./scripts/topology.sh down
 ```
 
+## More details
+
+### Running the server and proxy by hand
+
+```bash
+sudo ./scripts/topology.sh up
+sudo ./scripts/netem.sh set 100
+python3 src/make_site.py
+sudo ip netns exec server python3 src/server.py --host 10.0.3.10 --port 8080 --root www
+sudo ip netns exec proxy  python3 src/proxy.py  --host 10.0.2.10 --port 8888 --default-origin 10.0.3.10:8080
+```
+
+Then, from another terminal, load the page from the client in each mode:
+
+```bash
+C="sudo ip netns exec client"
+$C python3 src/loader.py --url http://10.0.3.10:8080/index.html --mode nonpersistent
+$C python3 src/loader.py --url http://10.0.3.10:8080/index.html --mode persistent
+$C python3 src/loader.py --url http://10.0.3.10:8080/index.html --mode pipelined
+$C python3 src/loader.py --url http://10.0.3.10:8080/index.html --mode proxy --proxy 10.0.2.10:8888
+$C curl --noproxy '*' -x http://10.0.2.10:8888 -D - -o /dev/null http://10.0.3.10:8080/images/img01.png
+```
+
+The proxy also answers a few control URLs, for example `curl --noproxy '*' http://10.0.2.10:8888/__proxy/stats`.
+
+| URL | What it does |
+|---|---|
+| `/__proxy/stats` | Hit ratio, bytes saved by 304 and other counters |
+| `/__proxy/reset` | Empties the cache and resets the counters |
+| `/__proxy/flush` | Empties the cache only |
+| `/__proxy/resetstats` | Resets the counters only |
+| `/__proxy/cache` | Lists what is in the cache |
+
+The server has `/__stats`, which shows the TCP connections accepted and the requests served.
+
+### The seven test cases
+
+`scripts/run_experiments.py` runs every case at each RTT, 3 times.
+
+| Case | What happens |
+|---|---|
+| nonpersistent | HTTP/1.0, a new TCP connection for every object |
+| persistent | HTTP/1.1, one connection, one request at a time |
+| pipelined | HTTP/1.1, one connection, all image requests sent together |
+| proxy_cold | Through the proxy with an empty cache, so every object is a MISS |
+| proxy_warm | Nothing changed, so the server answers 304 for all 21 objects |
+| proxy_after_update | 5 images changed on the server, so 16 replies are 304 and 5 are 200 |
+| proxy_fresh | The server sends `Cache-Control: max-age=300`, so the proxy does not contact the server |
+
+Useful options:
+
+| Option | Meaning |
+|---|---|
+| `--rtts 20 100 200` | RTT values to test |
+| `--runs 3` | Runs per case |
+| `--touch 5` | Images changed before the after update visit |
+| `--rate 10mbit` | Adds a bandwidth limit on the router link, which makes the bytes saved by 304 show up as saved time |
+| `--bench-duration 5` | Seconds for the requests per second test |
+| `--bench-concurrency 10` | Clients in the requests per second test |
+
+### Textbook model
+
+For N = 20 objects. Sending time is ignored, because each image (6 to 12 KB) fits in the first TCP window.
+
+| Mode | RTTs | 20 ms | 100 ms | 200 ms |
+|---|---|---|---|---|
+| Non persistent | 2(N+1) = 42 | 840 ms | 4.2 s | 8.4 s |
+| Persistent | N+2 = 22 | 440 ms | 2.2 s | 4.4 s |
+| Pipelined | 3 | 60 ms | 300 ms | 600 ms |
+| Proxy with conditional GET | N+2 = 22 | 440 ms | 2.2 s | 4.4 s |
+| Proxy fresh hit | about 0 | about 0 | about 0 | about 0 |
+
+`analysis/analyze.py` uses the RTT measured with ping instead of the round numbers above, and reports measured time divided by the model.
+
+### Running on WSL2
+
+Network namespaces work on WSL2, but tc netem must be in the kernel. Check it with:
+
+```bash
+sudo ip netns add t && sudo ip netns exec t tc qdisc add dev lo root netem delay 10ms \
+  && echo "netem OK"; sudo ip netns del t
+```
+
+If it prints `Specified qdisc kind is unknown`, run `wsl --update` in Windows PowerShell, restart WSL with `wsl --shutdown` and try again. If it still fails, use an Ubuntu VM in VirtualBox, as we did.
+
+To open the captures, install Wireshark inside WSL (`sudo apt install wireshark`, works with WSLg), or copy the `captures` folder to Windows with `explorer.exe captures` and open the files in Windows Wireshark.
+
 ## Common problems
 
 | Problem | Fix |
